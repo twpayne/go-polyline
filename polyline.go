@@ -132,20 +132,21 @@ func (c Codec) DecodeCoords(buf []byte) ([][]float64, []byte, error) {
 	if len(buf) == 0 {
 		return nil, buf, nil
 	}
-	var coord []float64
-	var err error
-	coord, buf, err = c.DecodeCoord(buf)
-	if err != nil {
-		return nil, nil, err
-	}
-	coords := [][]float64{coord}
-	for i := 1; len(buf) > 0; i++ {
-		coord, buf, err = c.DecodeCoord(buf)
-		if err != nil {
-			return nil, nil, err
-		}
-		for j := range coord {
-			coord[j] += coords[i-1][j]
+	// Accumulate the deltas as integers, as in DecodeFlatCoords, to avoid
+	// accumulating floating point error.
+	last := make([]int, c.Dim)
+	var coords [][]float64
+	for len(buf) > 0 {
+		coord := make([]float64, c.Dim)
+		for i := range coord {
+			var err error
+			var j int
+			j, buf, err = DecodeInt(buf)
+			if err != nil {
+				return nil, nil, err
+			}
+			last[i] += j
+			coord[i] = float64(last[i]) / c.Scale
 		}
 		coords = append(coords, coord)
 	}

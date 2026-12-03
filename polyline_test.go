@@ -355,3 +355,32 @@ func FuzzDecodeCoords(f *testing.F) {
 		_, _, _ = polyline.DecodeCoords(data)
 	})
 }
+
+func TestDecodeCoordsMatchesDecodeFlatCoords(t *testing.T) {
+	r := rand.New(rand.NewSource(1))
+	var flatCoords []float64
+	for range 2000 {
+		flatCoords = append(flatCoords,
+			float64(r.Intn(18000000)-9000000)/1e5,
+			float64(r.Intn(36000000)-18000000)/1e5,
+		)
+	}
+	buf, err := polyline.Codec{Dim: 2, Scale: 1e5}.EncodeFlatCoords(nil, flatCoords)
+	if err != nil {
+		t.Fatal(err)
+	}
+	coords, _, err := polyline.DecodeCoords(buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(coords)*2 != len(flatCoords) {
+		t.Fatalf("got %d coords, want %d", len(coords), len(flatCoords)/2)
+	}
+	for i, coord := range coords {
+		for j, x := range coord {
+			if want := flatCoords[2*i+j]; x != want {
+				t.Fatalf("coords[%d][%d] = %v, want %v", i, j, x, want)
+			}
+		}
+	}
+}
